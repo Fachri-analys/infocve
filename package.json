@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:neon": "node scripts/test-neon-integration.mjs",
-    "sync": "node scripts/sync-cli.mjs"
+    "sync": "node scripts/sync-cli.mjs",
+    "scan": "node scripts/scan-cli.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.0",

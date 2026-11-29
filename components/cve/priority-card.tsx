@@ -40,65 +40,69 @@ export function PriorityCard({ priority }: { priority?: PriorityAssessment }) {
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Factor breakdown chips */}
-        <div className="flex flex-wrap gap-2 text-xs">
-          <div
-            className={cn(
-              "rounded-md border px-2 py-1 font-medium",
-              priority.factors.inCisaKev
-                ? "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
-                : "border-border bg-surface-hover/30 text-muted-foreground"
-            )}
-          >
-            CISA KEV: {priority.factors.inCisaKev ? "Tercantum" : "Tidak"}
-          </div>
+        {priority.factors && (
+          <div className="flex flex-wrap gap-2 text-xs">
+            <div
+              className={cn(
+                "rounded-md border px-2 py-1 font-medium",
+                priority.factors.inCisaKev
+                  ? "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
+                  : "border-border bg-surface-hover/30 text-muted-foreground"
+              )}
+            >
+              CISA KEV: {priority.factors.inCisaKev ? "Tercantum" : "Tidak"}
+            </div>
 
-          <div
-            className={cn(
-              "rounded-md border px-2 py-1 font-medium",
-              priority.factors.epssScore !== undefined
-                ? "border-accent/30 bg-accent/10 text-accent"
-                : "border-border bg-surface-hover/30 text-muted-foreground"
-            )}
-          >
-            EPSS:{" "}
-            {priority.factors.epssScore !== undefined
-              ? `${(priority.factors.epssScore * 100).toFixed(2)}%`
-              : "Tidak tersedia"}
-          </div>
+            <div
+              className={cn(
+                "rounded-md border px-2 py-1 font-medium",
+                priority.factors.epssScore !== undefined
+                  ? "border-accent/30 bg-accent/10 text-accent"
+                  : "border-border bg-surface-hover/30 text-muted-foreground"
+              )}
+            >
+              EPSS:{" "}
+              {priority.factors.epssScore !== undefined
+                ? `${(priority.factors.epssScore * 100).toFixed(2)}%`
+                : "Tidak tersedia"}
+            </div>
 
-          <div className="rounded-md border border-border bg-surface-hover/30 px-2 py-1 font-medium text-foreground">
-            CVSS:{" "}
-            {priority.factors.cvssScore !== undefined
-              ? `${priority.factors.cvssScore.toFixed(1)} (${priority.factors.cvssSeverity || "N/A"})`
-              : "Belum dinilai"}
-          </div>
+            <div className="rounded-md border border-border bg-surface-hover/30 px-2 py-1 font-medium text-foreground">
+              CVSS:{" "}
+              {priority.factors.cvssScore !== undefined
+                ? `${priority.factors.cvssScore.toFixed(1)} (${priority.factors.cvssSeverity || "N/A"})`
+                : "Belum dinilai"}
+            </div>
 
-          <div
-            className={cn(
-              "rounded-md border px-2 py-1 font-medium",
-              priority.factors.hasPoc
-                ? "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                : "border-border bg-surface-hover/30 text-muted-foreground"
-            )}
-          >
-            PoC / Eksploit: {priority.factors.hasPoc ? "Tersedia" : "Belum terdeteksi"}
+            <div
+              className={cn(
+                "rounded-md border px-2 py-1 font-medium",
+                priority.factors.hasPoc
+                  ? "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                  : "border-border bg-surface-hover/30 text-muted-foreground"
+              )}
+            >
+              PoC / Eksploit: {priority.factors.hasPoc ? "Tersedia" : "Belum terdeteksi"}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Reasons list */}
-        <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Alasan Penentuan Prioritas:
-          </p>
-          <ul className="space-y-1.5 text-xs text-foreground">
-            {priority.reasons.map((reason, idx) => (
-              <li key={idx} className="flex items-start gap-2">
-                <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent" />
-                <span className="leading-relaxed">{reason}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        {priority.reasons && priority.reasons.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Alasan Penentuan Prioritas:
+            </p>
+            <ul className="space-y-1.5 text-xs text-foreground">
+              {priority.reasons.map((reason, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent" />
+                  <span className="leading-relaxed">{reason}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* Disclaimer */}
         <div className="flex items-start gap-2 border-t border-border/60 pt-3 text-[11px] text-muted-foreground">

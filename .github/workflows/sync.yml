@@ -5,6 +5,10 @@ on:
     - cron: "0 */6 * * *"
   workflow_dispatch:
     inputs:
+      hours:
+        description: "Rentang jam sinkronisasi CVE terbaru (contoh: 6)"
+        type: number
+        default: 6
       force_sync:
         description: "Force full sync"
         type: boolean
@@ -44,7 +48,7 @@ jobs:
             -X POST "${DEPLOY_URL}/api/sync" \
             -H "Authorization: Bearer ${ADMIN_SECRET}" \
             -H "Content-Type: application/json" \
-            -d "{\"force\": ${{ github.event.inputs.force_sync || 'false' }}}")
+            -d "{\"hours\": ${{ github.event.inputs.hours || 6 }}, \"force\": ${{ github.event.inputs.force_sync || 'false' }}, \"forceRecent\": ${{ github.event.inputs.force_sync && 'false' || 'true' }}}")
 
           HTTP_CODE=$(echo "$RESPONSE" | tail -1)
           BODY=$(echo "$RESPONSE" | head -n -1)

@@ -26,6 +26,12 @@ export const NEON_SYNC_LIMITS = {
 
 const MAX_WINDOW_DAYS = 120;
 
+export interface NeonSyncOptions {
+  hours?: number;
+  maxItems?: number;
+  forceRecent?: boolean;
+}
+
 export interface NeonSyncResult {
   acquired: boolean;
   backfill: boolean;
@@ -37,7 +43,7 @@ export interface NeonSyncResult {
   warnings: string[];
 }
 
-export async function syncNvdToNeon(): Promise<NeonSyncResult> {
+export async function syncNvdToNeon(options: NeonSyncOptions = {}): Promise<NeonSyncResult> {
   const sql = getNeonCveClient();
   if (!sql) throw new Error("Neon is required for the Vercel CVE catalog sync.");
   const owner = randomUUID();
@@ -62,17 +68,24 @@ export async function syncNvdToNeon(): Promise<NeonSyncResult> {
     let startIndex = state.sync_next_index;
     totalResults = state.sync_total_results;
 
-    if (!windowStart || !windowEnd || !windowType) {
+    const envHours = parseInt(process.env.SYNC_INTERVAL_HOURS || "6", 10) || 6;
+    const hours = Math.max(1, options.hours ?? envHours);
+    const maxItems = Math.max(1, options.maxItems ?? (parseInt(process.env.SYNC_MAX_ITEMS_PER_RUN || "100", 10) || 100));
+    const forceRecent = options.forceRecent ?? (process.env.SYNC_MODE !== "backfill");
+
+    if (forceRecent || !windowStart || !windowEnd || !windowType) {
       const now = new Date();
       windowEnd = now.toISOString();
-      if (!state.backfill_completed_at) {
+      if (!forceRecent && !state.backfill_completed_at) {
         backfill = true;
         windowType = "backfill";
         windowStart = new Date(now.getTime() - MAX_WINDOW_DAYS * 86_400_000).toISOString();
       } else {
         windowType = "incremental";
-        const resumeStart = state.last_modified_at ? new Date(new Date(state.last_modified_at).getTime() - 5 * 60_000) : new Date(now.getTime() - MAX_WINDOW_DAYS * 86_400_000);
-        windowStart = new Date(Math.max(resumeStart.getTime(), now.getTime() - MAX_WINDOW_DAYS * 86_400_000)).toISOString();
+        const lookbackMs = hours * 3_600_000;
+        const defaultStart = new Date(now.getTime() - lookbackMs).toISOString();
+        const resumeStart = state.last_modified_at ? state.last_modified_at : defaultStart;
+        windowStart = (new Date(resumeStart).getTime() < new Date(defaultStart).getTime()) ? defaultStart : resumeStart;
       }
       startIndex = 0;
       totalResults = null;
@@ -86,11 +99,12 @@ export async function syncNvdToNeon(): Promise<NeonSyncResult> {
       .then((catalog) => ({ catalog, available: catalog.size > 0 }))
       .catch(() => ({ catalog: new Map(), available: false }));
     const epss = new EpssSourceAdapter({ timeoutMs: NEON_SYNC_LIMITS.epssTimeoutMs });
-    while (pagesProcessed < NEON_SYNC_LIMITS.pagesPerRun && (totalResults === null || startIndex < totalResults)) {
+    const pageSize = Math.min(maxItems, NEON_SYNC_LIMITS.pageSize);
+    while (pagesProcessed < NEON_SYNC_LIMITS.pagesPerRun && itemsSynced < maxItems && (totalResults === null || startIndex < totalResults)) {
       await acquireNvdSyncSlot();
       const params = windowType === "backfill"
-        ? { pubStartDate: windowStart, pubEndDate: windowEnd, resultsPerPage: NEON_SYNC_LIMITS.pageSize, startIndex }
-        : { lastModStartDate: windowStart, lastModEndDate: windowEnd, resultsPerPage: NEON_SYNC_LIMITS.pageSize, startIndex };
+        ? { pubStartDate: windowStart, pubEndDate: windowEnd, resultsPerPage: pageSize, startIndex }
+        : { lastModStartDate: windowStart, lastModEndDate: windowEnd, resultsPerPage: pageSize, startIndex };
       const response = await fetchNvd(params, {
         noStore: true,
         timeoutMs: NEON_SYNC_LIMITS.nvdTimeoutMs,
@@ -128,7 +142,7 @@ export async function syncNvdToNeon(): Promise<NeonSyncResult> {
     });
     if (cna.pending > 0 || cna.unresolved > 0) warnings.push(`CNA metadata backlog: ${cna.pending} pending, ${cna.unresolved} unresolved in this run.`);
 
-    complete = totalResults !== null && startIndex >= totalResults;
+    complete = (totalResults !== null && startIndex >= totalResults) || itemsSynced >= maxItems;
     if (complete) {
       const stateUpdate = windowType === "backfill"
         ? { owner, backfillCompletedAt: new Date().toISOString(), lastModifiedAt: windowEnd, windowStart: null, windowEnd: null, windowType: null, nextIndex: 0, totalResults: null }

@@ -28,9 +28,22 @@ export async function GET(req: NextRequest) {
         console.warn(JSON.stringify({ event: "sync_maintenance_failed", message: result.reason instanceof Error ? result.reason.message : "Unknown cleanup error" }));
       }
     }
-    const { results, totalSynced } = await SyncEngine.runFullSync();
+    const searchParams = req.nextUrl.searchParams;
+    const hoursParam = searchParams.get("hours");
+    const limitParam = searchParams.get("limit");
+    const hours = hoursParam ? Math.max(1, parseInt(hoursParam, 10)) : undefined;
+    const maxItems = limitParam ? Math.max(1, parseInt(limitParam, 10)) : undefined;
+
+    const { results, totalSynced } = await SyncEngine.runFullSync({ hours, maxItems, forceRecent: true });
     const status = summarizeSyncStatus(results);
-    return NextResponse.json({ status, timestamp: new Date().toISOString(), totalSynced, results }, { status: status === "failed" ? 500 : 200 });
+    return NextResponse.json({
+      status,
+      timestamp: new Date().toISOString(),
+      hours: hours ?? (parseInt(process.env.SYNC_INTERVAL_HOURS || "6", 10) || 6),
+      limit: maxItems ?? (parseInt(process.env.SYNC_MAX_ITEMS_PER_RUN || "100", 10) || 100),
+      totalSynced,
+      results,
+    }, { status: status === "failed" ? 500 : 200 });
   } catch {
     return NextResponse.json({ status: "error", timestamp: new Date().toISOString(), error: "Scheduled sync failed." }, { status: 500 });
   }
@@ -73,11 +86,25 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const { results, totalSynced } = await SyncEngine.runFullSync();
+    let body: { hours?: number; limit?: number; force?: boolean; forceRecent?: boolean } = {};
+    try {
+      body = await req.json();
+    } catch {
+      // Body may be empty, defaults will be used
+    }
+
+    const searchParams = req.nextUrl.searchParams;
+    const hours = body.hours ?? (searchParams.get("hours") ? Math.max(1, parseInt(searchParams.get("hours")!, 10)) : undefined);
+    const maxItems = body.limit ?? (searchParams.get("limit") ? Math.max(1, parseInt(searchParams.get("limit")!, 10)) : undefined);
+    const forceRecent = body.forceRecent ?? (body.force ? false : true);
+
+    const { results, totalSynced } = await SyncEngine.runFullSync({ hours, maxItems, forceRecent });
     const status = summarizeSyncStatus(results);
     return NextResponse.json({
       status,
       timestamp: new Date().toISOString(),
+      hours: hours ?? (parseInt(process.env.SYNC_INTERVAL_HOURS || "6", 10) || 6),
+      limit: maxItems ?? (parseInt(process.env.SYNC_MAX_ITEMS_PER_RUN || "100", 10) || 100),
       totalSynced,
       results,
     }, { status: status === "failed" ? 500 : 200 });

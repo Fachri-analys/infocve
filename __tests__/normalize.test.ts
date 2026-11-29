@@ -65,6 +65,51 @@ describe("Vulnerability Normalization (normalizeNvdCve)", () => {
     expect(result.cvss!.subsequentSystemImpact?.confidentiality).toBe("NONE");
   });
 
+  it("normalizes CVSS v4.0 with official NVD API field names (vulnConfidentialityImpact) and vector fallback", () => {
+    const raw: NvdCveRecord = {
+      id: "CVE-2026-21057",
+      published: "2026-07-10T05:16:36.453",
+      lastModified: "2026-10-25T15:10:00.147",
+      descriptions: [{ lang: "en", value: "Samsung Pass out-of-bounds write." }],
+      metrics: {
+        cvssMetricV40: [
+          {
+            type: "Secondary",
+            cvssData: {
+              version: "4.0",
+              vectorString: "CVSS:4.0/AV:L/AC:L/AT:N/PR:H/UI:N/VC:L/VI:H/VA:H/SC:N/SI:N/SA:N",
+              baseScore: 6.8,
+              baseSeverity: "MEDIUM",
+              attackVector: "LOCAL",
+              attackComplexity: "LOW",
+              attackRequirements: "NONE",
+              privilegesRequired: "HIGH",
+              userInteraction: "NONE",
+              vulnConfidentialityImpact: "LOW",
+              vulnIntegrityImpact: "HIGH",
+              vulnAvailabilityImpact: "HIGH",
+              subConfidentialityImpact: "NONE",
+              subIntegrityImpact: "NONE",
+              subAvailabilityImpact: "NONE",
+            },
+          },
+        ],
+      },
+    };
+
+    const result = normalizeNvdCve(raw);
+    expect(result.id).toBe("CVE-2026-21057");
+    expect(result.cvss!.version).toBe("4.0");
+    expect(result.cvss!.baseScore).toBe(6.8);
+    expect(result.cvss!.severity).toBe("MEDIUM");
+    expect(result.cvss!.vulnerableSystemImpact?.confidentiality).toBe("LOW");
+    expect(result.cvss!.vulnerableSystemImpact?.integrity).toBe("HIGH");
+    expect(result.cvss!.vulnerableSystemImpact?.availability).toBe("HIGH");
+    expect(result.cvss!.subsequentSystemImpact?.confidentiality).toBe("NONE");
+    expect(result.cvss!.subsequentSystemImpact?.integrity).toBe("NONE");
+    expect(result.cvss!.subsequentSystemImpact?.availability).toBe("NONE");
+  });
+
   it("normalizes CVSS v3.1 when v4.0 is not present", () => {
     const raw: NvdCveRecord = {
       id: "CVE-2023-9999",

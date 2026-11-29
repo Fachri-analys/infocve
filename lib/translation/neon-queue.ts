@@ -13,12 +13,22 @@ export async function processPendingNeonTranslations(
   await ensureNeonCveSchema(sql);
   const jobs = await sql.query(`
     WITH due AS (
-      SELECT source_hash FROM infocve_translation_cache
-      WHERE ($2::text[] IS NULL OR source_hash = ANY($2::text[])) AND (
-        (status IN ('PENDING', 'FAILED') AND (next_attempt_at IS NULL OR next_attempt_at <= NOW()))
-        OR (status = 'RUNNING' AND updated_at < NOW() - INTERVAL '5 minutes')
+      SELECT cache.source_hash
+      FROM infocve_translation_cache AS cache
+      LEFT JOIN LATERAL (
+        SELECT cisa_kev, cvss_score, published_date
+        FROM infocve_cves
+        WHERE translation_source_hash = cache.source_hash
+        ORDER BY cisa_kev DESC, cvss_score DESC NULLS LAST, published_date DESC
+        LIMIT 1
+      ) AS cve ON TRUE
+      WHERE ($2::text[] IS NULL OR cache.source_hash = ANY($2::text[])) AND (
+        (cache.status IN ('PENDING', 'FAILED') AND (cache.next_attempt_at IS NULL OR cache.next_attempt_at <= NOW()))
+        OR (cache.status = 'RUNNING' AND cache.updated_at < NOW() - INTERVAL '5 minutes')
       )
-      ORDER BY updated_at ASC LIMIT $1 FOR UPDATE SKIP LOCKED
+      ORDER BY COALESCE(cve.cisa_kev, FALSE) DESC, COALESCE(cve.cvss_score, -1) DESC, cve.published_date DESC NULLS LAST, cache.updated_at ASC
+      LIMIT $1
+      FOR UPDATE OF cache SKIP LOCKED
     )
     UPDATE infocve_translation_cache AS cache SET status = 'RUNNING', updated_at = NOW()
     FROM due WHERE cache.source_hash = due.source_hash

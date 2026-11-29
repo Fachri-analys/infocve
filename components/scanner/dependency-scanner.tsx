@@ -23,6 +23,7 @@ export function DependencyScanner() {
   const [historyIds, setHistoryIds] = useState<string[]>([]);
   const [selectedHistoryId, setSelectedHistoryId] = useState("");
   const [busy, setBusy] = useState(false);
+  const [compareWithPrevious, setCompareWithPrevious] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -79,7 +80,7 @@ export function DependencyScanner() {
       const body = new FormData();
       body.set("packageJson", manifestFile);
       body.set("packageLockJson", lockFile);
-      const isRescan = Boolean(report);
+      const isRescan = Boolean(report && compareWithPrevious);
       const token = isRescan && report ? sessionStorage.getItem(`${TOKEN_PREFIX}${report.scanId}`) : null;
       const endpoint = isRescan && report
         ? `/api/dependency-scans/${report.scanId}/rescan`
@@ -93,13 +94,26 @@ export function DependencyScanner() {
       if (!response.ok || !payload.report || !payload.accessToken) throw new Error(payload.error ?? "Pemindaian tidak berhasil.");
 
       const nextReport = payload.report;
+      if (!isRescan) {
+        for (const oldId of historyIds) {
+          if (oldId !== nextReport.scanId) {
+            sessionStorage.removeItem(`${TOKEN_PREFIX}${oldId}`);
+          }
+        }
+      }
       sessionStorage.setItem(`${TOKEN_PREFIX}${nextReport.scanId}`, payload.accessToken);
-      const ids = [nextReport.scanId, ...historyIds.filter((id) => id !== nextReport.scanId)].slice(0, 10);
+      const ids = isRescan
+        ? [nextReport.scanId, ...historyIds.filter((id) => id !== nextReport.scanId)].slice(0, 10)
+        : [nextReport.scanId];
       sessionStorage.setItem(HISTORY_KEY, JSON.stringify(ids));
       setHistoryIds(ids);
       setSelectedHistoryId(nextReport.scanId);
       setReport(nextReport);
-      setNotice(isRescan ? "Pemindaian baru tersimpan dan hasilnya dibandingkan dengan riwayat yang dipilih." : "Pemindaian selesai dan riwayat tersimpan untuk sesi browser ini.");
+      setNotice(
+        isRescan
+          ? "Pemindaian baru tersimpan dan dibandingkan dengan hasil sebelumnya."
+          : "Pemindaian selesai dan riwayat sesi diperbarui dengan hasil terbaru."
+      );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Pemindaian tidak berhasil.");
     } finally {
@@ -157,10 +171,21 @@ export function DependencyScanner() {
               <form className="space-y-5" onSubmit={submitScan}>
                 <FileInput id="manifest-file" label="package.json" description="Manifest rentang dependency" file={manifestFile} onChange={(event) => onFileChange(event, setManifestFile)} />
                 <FileInput id="lock-file" label="package-lock.json" description="Versi aktual dan struktur dependency" file={lockFile} onChange={(event) => onFileChange(event, setLockFile)} />
+                {report && (
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      checked={compareWithPrevious}
+                      onChange={(event) => setCompareWithPrevious(event.target.checked)}
+                      className="size-4 shrink-0 rounded border-border accent-accent focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                    Bandingkan dengan hasil sebelumnya (verifikasi perbaikan)
+                  </label>
+                )}
                 <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
                   <Button type="submit" disabled={!manifestFile || !lockFile || busy}>
                     {busy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : report ? <RotateCcw aria-hidden="true" /> : <ShieldAlert aria-hidden="true" />}
-                    {busy ? "Memindai…" : report ? "Pindai ulang & verifikasi" : "Mulai pemindaian"}
+                    {busy ? "Memindai…" : report && compareWithPrevious ? "Pindai ulang & verifikasi" : report ? "Pindai ulang" : "Mulai pemindaian"}
                   </Button>
                   <span className="text-xs text-muted-foreground">Maksimum 1 MB per file, 2 MB total.</span>
                 </div>

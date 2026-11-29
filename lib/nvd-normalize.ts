@@ -81,31 +81,68 @@ function pickPrimary<T extends { type?: string }>(list?: T[]): T | undefined {
   return list.find((m) => m.type === "Primary") ?? list[0];
 }
 
+function parseV4Vector(vectorString: string | undefined): Record<string, string> {
+  const parts: Record<string, string> = {};
+  if (!vectorString) return parts;
+  for (const segment of vectorString.split("/")) {
+    const [key, value] = segment.split(":");
+    if (key && value) parts[key] = value;
+  }
+  return parts;
+}
+
+function mapImpactCode(code: string | undefined): "NONE" | "LOW" | "HIGH" {
+  if (code === "H") return "HIGH";
+  if (code === "L") return "LOW";
+  return "NONE";
+}
+
 function mapCvssV4(data: NvdCvssV40Data): CVSSMetrics {
-  const attackVector = data.attackVector === "ADJACENT" ? "ADJACENT_NETWORK" : data.attackVector;
+  const v = parseV4Vector(data.vectorString);
+  const attackVector = data.attackVector === "ADJACENT"
+    ? "ADJACENT_NETWORK"
+    : (data.attackVector ?? (v.AV === "N" ? "NETWORK" : v.AV === "A" ? "ADJACENT_NETWORK" : v.AV === "L" ? "LOCAL" : v.AV === "P" ? "PHYSICAL" : "NETWORK"));
+  const attackComplexity = data.attackComplexity ?? (v.AC === "H" ? "HIGH" : "LOW");
+  const attackRequirements = data.attackRequirements ?? (v.AT === "P" ? "PRESENT" : "NONE");
+  const privilegesRequired = data.privilegesRequired ?? (v.PR === "H" ? "HIGH" : v.PR === "L" ? "LOW" : "NONE");
+  const userInteraction = data.userInteraction ?? (v.UI === "A" ? "ACTIVE" : v.UI === "P" ? "PASSIVE" : "NONE");
+
+  const normalizeImpact = (val: string | undefined, vectorCode: string | undefined): "NONE" | "LOW" | "HIGH" => {
+    if (val === "HIGH" || val === "LOW" || val === "NONE") return val;
+    return mapImpactCode(vectorCode);
+  };
+
+  const vc = normalizeImpact(data.vulnConfidentialityImpact ?? data.vulnerableSystemConfidentiality, v.VC);
+  const vi = normalizeImpact(data.vulnIntegrityImpact ?? data.vulnerableSystemIntegrity, v.VI);
+  const va = normalizeImpact(data.vulnAvailabilityImpact ?? data.vulnerableSystemAvailability, v.VA);
+
+  const sc = normalizeImpact(data.subConfidentialityImpact ?? data.subsequentSystemConfidentiality, v.SC);
+  const si = normalizeImpact(data.subIntegrityImpact ?? data.subsequentSystemIntegrity, v.SI);
+  const sa = normalizeImpact(data.subAvailabilityImpact ?? data.subsequentSystemAvailability, v.SA);
+
   return {
     version: "4.0",
     baseScore: data.baseScore,
     severity: data.baseSeverity,
     vectorString: data.vectorString,
     attackVector,
-    attackComplexity: data.attackComplexity,
-    attackRequirements: data.attackRequirements ?? "NONE",
-    privilegesRequired: data.privilegesRequired,
-    userInteraction: data.userInteraction,
+    attackComplexity,
+    attackRequirements,
+    privilegesRequired,
+    userInteraction,
     scope: "NOT_DEFINED",
-    confidentialityImpact: data.vulnerableSystemConfidentiality,
-    integrityImpact: data.vulnerableSystemIntegrity,
-    availabilityImpact: data.vulnerableSystemAvailability,
+    confidentialityImpact: vc,
+    integrityImpact: vi,
+    availabilityImpact: va,
     vulnerableSystemImpact: {
-      confidentiality: data.vulnerableSystemConfidentiality,
-      integrity: data.vulnerableSystemIntegrity,
-      availability: data.vulnerableSystemAvailability,
+      confidentiality: vc,
+      integrity: vi,
+      availability: va,
     },
     subsequentSystemImpact: {
-      confidentiality: data.subsequentSystemConfidentiality,
-      integrity: data.subsequentSystemIntegrity,
-      availability: data.subsequentSystemAvailability,
+      confidentiality: sc,
+      integrity: si,
+      availability: sa,
     },
   };
 }

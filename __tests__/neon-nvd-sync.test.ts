@@ -56,6 +56,15 @@ describe("incremental NVD sync date windows", () => {
     expect(getNvdSyncDateRange(start, end)).toBe(true);
   });
 
+  it("accepts bounded hourly windows for recent sync", () => {
+    const now = Date.now();
+    for (const hours of [1, 2, 6, 12, 24]) {
+      const start = new Date(now - hours * 3_600_000).toISOString();
+      const end = new Date(now).toISOString();
+      expect(getNvdSyncDateRange(start, end)).toBe(true);
+    }
+  });
+
   it("rejects inverted, invalid, and overlong windows", () => {
     expect(getNvdSyncDateRange("2026-05-01", "2026-01-01")).toBe(false);
     expect(getNvdSyncDateRange("invalid", "2026-01-01")).toBe(false);

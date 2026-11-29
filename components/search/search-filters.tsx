@@ -1,6 +1,6 @@
 import { SlidersHorizontal } from "lucide-react";
 
-import type { CVECategory, Severity } from "@/types/cve";
+import type { CVECategory, SecurityCategory, Severity } from "@/types";
 import type { FacetCount } from "@/lib/nvd";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ interface SearchFiltersProps {
   vendors: FacetCount[];
   products: FacetCount[];
   cwes: { id: string; name: string }[];
+  categories?: (SecurityCategory & { count: number })[];
   selected: {
     severity: Severity[];
     year?: number;
@@ -21,6 +22,8 @@ interface SearchFiltersProps {
     product?: string;
     cwe?: string;
     category?: CVECategory;
+    cisaKevOnly?: boolean;
+    hasPocOnly?: boolean;
     publishedFrom?: string;
     publishedTo?: string;
     modifiedFrom?: string;
@@ -62,10 +65,20 @@ function DateRangeFieldset({ legend, fromName, toName, fromValue, toValue, input
   );
 }
 
-export function SearchFilters({ query, years, vendors, products, cwes, selected }: SearchFiltersProps) {
+export function SearchFilters({ query, years, vendors, products, cwes, categories = [], selected }: SearchFiltersProps) {
   const sortValue = `${selected.sortBy}-${selected.sortOrder}`;
   const dateInputClasses =
     "h-10 w-full rounded-md border border-border bg-background/50 px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+  const selectedVendorValue =
+    selected.vendor
+      ? vendors.find((v) => v.value.toLowerCase() === selected.vendor!.toLowerCase())?.value ?? selected.vendor
+      : "";
+  const selectedProductValue =
+    selected.product
+      ? products.find((p) => p.value.toLowerCase() === selected.product!.toLowerCase())?.value ?? selected.product
+      : "";
+  const categoryCounts = new Map(categories.map((c) => [c.slug, c.count]));
 
   const activeCount =
     selected.severity.length +
@@ -74,6 +87,8 @@ export function SearchFilters({ query, years, vendors, products, cwes, selected 
     (selected.product ? 1 : 0) +
     (selected.cwe ? 1 : 0) +
     (selected.category ? 1 : 0) +
+    (selected.cisaKevOnly ? 1 : 0) +
+    (selected.hasPocOnly ? 1 : 0) +
     (selected.publishedFrom || selected.publishedTo ? 1 : 0) +
     (selected.modifiedFrom || selected.modifiedTo ? 1 : 0);
 
@@ -142,6 +157,9 @@ export function SearchFilters({ query, years, vendors, products, cwes, selected 
               className="h-10 w-full border border-border bg-surface px-3 text-sm text-foreground transition-colors hover:border-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">Semua tahun</option>
+              {selected.year && !years.includes(selected.year) && (
+                <option value={selected.year}>{selected.year}</option>
+              )}
               {years.map((year) => (
                 <option key={year} value={year}>
                   {year}
@@ -157,10 +175,13 @@ export function SearchFilters({ query, years, vendors, products, cwes, selected 
             <select
               id="vendor"
               name="vendor"
-              defaultValue={selected.vendor ?? ""}
+              defaultValue={selectedVendorValue}
               className="h-10 w-full border border-border bg-surface px-3 text-sm text-foreground transition-colors hover:border-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">Semua vendor</option>
+              {selected.vendor && !vendors.some((v) => v.value.toLowerCase() === selected.vendor!.toLowerCase()) && (
+                <option value={selected.vendor}>{selected.vendor}</option>
+              )}
               {vendors.map((v) => (
                 <option key={v.value} value={v.value}>
                   {v.value} ({v.count})
@@ -176,10 +197,13 @@ export function SearchFilters({ query, years, vendors, products, cwes, selected 
             <select
               id="product"
               name="product"
-              defaultValue={selected.product ?? ""}
+              defaultValue={selectedProductValue}
               className="h-10 w-full border border-border bg-surface px-3 text-sm text-foreground transition-colors hover:border-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">Semua produk</option>
+              {selected.product && !products.some((p) => p.value.toLowerCase() === selected.product!.toLowerCase()) && (
+                <option value={selected.product}>{selected.product}</option>
+              )}
               {products.map((p) => (
                 <option key={p.value} value={p.value}>
                   {p.value} ({p.count})
@@ -199,6 +223,9 @@ export function SearchFilters({ query, years, vendors, products, cwes, selected 
               className="h-10 w-full border border-border bg-surface px-3 text-sm text-foreground transition-colors hover:border-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">Semua CWE</option>
+              {selected.cwe && !cwes.some((c) => c.id === selected.cwe) && (
+                <option value={selected.cwe}>{selected.cwe}</option>
+              )}
               {cwes.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.id} — {c.name}
@@ -225,12 +252,54 @@ export function SearchFilters({ query, years, vendors, products, cwes, selected 
             inputClassName={dateInputClasses}
           />
 
-          {selected.category && <input type="hidden" name="category" value={selected.category} />}
-          {selected.category && (
-            <p className="rounded-lg border border-accent/20 bg-accent/8 px-3 py-2 text-xs text-muted-foreground">
-              Kategori aktif: <span className="font-medium text-accent">{CATEGORY_META[selected.category].name}</span>
-            </p>
-          )}
+          <div>
+            <Label htmlFor="category" className="mb-2 block">
+              Kategori
+            </Label>
+            <select
+              id="category"
+              name="category"
+              defaultValue={selected.category ?? ""}
+              className="h-10 w-full border border-border bg-surface px-3 text-sm text-foreground transition-colors hover:border-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="">Semua kategori</option>
+              {Object.entries(CATEGORY_META).map(([slug, meta]) => {
+                const count = categoryCounts.get(slug as CVECategory);
+                return (
+                  <option key={slug} value={slug}>
+                    {meta.name}
+                    {count !== undefined ? ` (${count})` : ""}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-foreground">Status Eksploitasi</legend>
+            <div className="flex flex-col gap-1">
+              <label className="group flex cursor-pointer items-center gap-2 border border-transparent px-2 py-2 text-xs text-foreground transition-[background-color,border-color] hover:border-border hover:bg-surface-hover sm:text-sm">
+                <input
+                  type="checkbox"
+                  name="cisaKevOnly"
+                  value="true"
+                  defaultChecked={Boolean(selected.cisaKevOnly)}
+                  className="size-4 shrink-0 rounded border-border accent-accent focus-visible:ring-2 focus-visible:ring-ring"
+                />
+                Hanya CISA KEV
+              </label>
+              <label className="group flex cursor-pointer items-center gap-2 border border-transparent px-2 py-2 text-xs text-foreground transition-[background-color,border-color] hover:border-border hover:bg-surface-hover sm:text-sm">
+                <input
+                  type="checkbox"
+                  name="hasPocOnly"
+                  value="true"
+                  defaultChecked={Boolean(selected.hasPocOnly)}
+                  className="size-4 shrink-0 rounded border-border accent-accent focus-visible:ring-2 focus-visible:ring-ring"
+                />
+                Hanya yang ada PoC/Exploit
+              </label>
+            </div>
+          </fieldset>
 
           <div>
             <Label htmlFor="sort" className="mb-2 block">

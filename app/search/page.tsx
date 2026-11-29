@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { Rss } from "lucide-react";
 
 import { Breadcrumb } from "@/components/common/breadcrumb";
 import { EmptyState } from "@/components/common/empty-state";
@@ -9,7 +10,7 @@ import { SearchFilters } from "@/components/search/search-filters";
 import { Pagination } from "@/components/search/pagination";
 import { CVEGridSkeleton } from "@/components/common/loading-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getAvailableCWEs, getAvailableYears, getProducts, getVendors, searchCVEs } from "@/lib/nvd";
+import { getAvailableCWEs, getAvailableYears, getCategories, getProducts, getVendors, searchCVEs } from "@/lib/nvd";
 import { isValidSeverity } from "@/utils/severity";
 import { DEFAULT_PAGE_SIZE, isValidCategory } from "@/utils/constants";
 import { buildPageMetadata } from "@/utils/metadata";
@@ -66,14 +67,30 @@ function parseParams(raw: Record<string, string | string[] | undefined>): Search
   const yearParam = first(raw.year);
   const parsedYear = yearParam ? Number(yearParam) : NaN;
   const year = !Number.isNaN(parsedYear) && parsedYear >= 1999 && parsedYear <= new Date().getFullYear() + 1 ? [parsedYear] : undefined;
-  const vendor = first(raw.vendor);
-  const product = first(raw.product);
-  const cwe = first(raw.cwe);
+  const vendor = first(raw.vendor)?.trim() || undefined;
+  const product = first(raw.product)?.trim() || undefined;
+  const cwe = first(raw.cwe)?.trim() || undefined;
   const categoryRaw = first(raw.category);
   const category = categoryRaw && isValidCategory(categoryRaw) ? categoryRaw : undefined;
+  const cisaKevParam = first(raw.cisaKevOnly) ?? first(raw.cisaKev);
+  const cisaKevOnly = cisaKevParam === "true" || cisaKevParam === "1";
+  const hasPocParam = first(raw.hasPocOnly) ?? first(raw.hasPoc);
+  const hasPocOnly = hasPocParam === "true" || hasPocParam === "1";
   const { sortBy, sortOrder } = parseSortParam(first(raw.sort));
   const rawPage = Number(first(raw.page));
   const page = !Number.isNaN(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+
+  let publishedFrom = parseDateParam(first(raw.publishedFrom));
+  let publishedTo = parseDateParam(first(raw.publishedTo));
+  if (publishedFrom && publishedTo && publishedFrom > publishedTo) {
+    [publishedFrom, publishedTo] = [publishedTo, publishedFrom];
+  }
+
+  let modifiedFrom = parseDateParam(first(raw.modifiedFrom));
+  let modifiedTo = parseDateParam(first(raw.modifiedTo));
+  if (modifiedFrom && modifiedTo && modifiedFrom > modifiedTo) {
+    [modifiedFrom, modifiedTo] = [modifiedTo, modifiedFrom];
+  }
 
   return {
     query,
@@ -81,12 +98,14 @@ function parseParams(raw: Record<string, string | string[] | undefined>): Search
     year,
     vendor: vendor ? [vendor] : undefined,
     product: product ? [product] : undefined,
-    cwe: cwe ? [cwe] : undefined,
+    cwe: cwe ? [cwe.toUpperCase()] : undefined,
     category,
-    publishedFrom: parseDateParam(first(raw.publishedFrom)),
-    publishedTo: parseDateParam(first(raw.publishedTo)),
-    modifiedFrom: parseDateParam(first(raw.modifiedFrom)),
-    modifiedTo: parseDateParam(first(raw.modifiedTo)),
+    cisaKevOnly: cisaKevOnly ? true : undefined,
+    hasPocOnly: hasPocOnly ? true : undefined,
+    publishedFrom,
+    publishedTo,
+    modifiedFrom,
+    modifiedTo,
     sortBy,
     sortOrder,
     page,
@@ -148,7 +167,13 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 type SearchFacets = Awaited<ReturnType<typeof getSearchFacets>>;
 
 async function getSearchFacets(params: SearchCVEParams) {
-  return Promise.all([getAvailableYears(params), getVendors(undefined, params), getProducts(undefined, params), getAvailableCWEs(params)] as const);
+  return Promise.all([
+    getAvailableYears(params),
+    getVendors(undefined, params),
+    getProducts(undefined, params),
+    getAvailableCWEs(params),
+    getCategories(params),
+  ] as const);
 }
 
 async function SearchSummary({ resultPromise }: { resultPromise: ReturnType<typeof searchCVEs> }) {
@@ -199,7 +224,18 @@ async function SearchResults({
   resultPromise: ReturnType<typeof searchCVEs>;
   facetsPromise: Promise<SearchFacets>;
 }) {
-  const [result, [years, vendors, products, cwes]] = await Promise.all([resultPromise, facetsPromise]);
+  const [result, [years, vendors, products, cwes, categories]] = await Promise.all([resultPromise, facetsPromise]);
+  const rssParams = new URLSearchParams();
+  if (params.query) rssParams.set("q", params.query);
+  if (params.vendor?.[0]) rssParams.set("vendor", params.vendor[0]);
+  if (params.product?.[0]) rssParams.set("product", params.product[0]);
+  if (params.cwe?.[0]) rssParams.set("cwe", params.cwe[0]);
+  if (params.category) rssParams.set("category", params.category);
+  if (params.cisaKevOnly) rssParams.set("cisaKevOnly", "true");
+  if (params.hasPocOnly) rssParams.set("hasPocOnly", "true");
+  for (const sev of params.severity ?? []) rssParams.append("severity", sev);
+  const rssHref = rssParams.toString() ? `/api/feed.xml?${rssParams.toString()}` : "/api/feed.xml";
+
   return (
     <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-10">
       <aside>
@@ -209,10 +245,21 @@ async function SearchResults({
           vendors={vendors}
           products={products}
           cwes={cwes}
+          categories={categories}
           selected={{
-            severity: params.severity ?? [], year: params.year?.[0], vendor: params.vendor?.[0], product: params.product?.[0],
-            cwe: params.cwe?.[0], category: params.category, publishedFrom: params.publishedFrom, publishedTo: params.publishedTo,
-            modifiedFrom: params.modifiedFrom, modifiedTo: params.modifiedTo, sortBy: params.sortBy ?? "publishedDate",
+            severity: params.severity ?? [],
+            year: params.year?.[0],
+            vendor: params.vendor?.[0],
+            product: params.product?.[0],
+            cwe: params.cwe?.[0],
+            category: params.category,
+            cisaKevOnly: params.cisaKevOnly,
+            hasPocOnly: params.hasPocOnly,
+            publishedFrom: params.publishedFrom,
+            publishedTo: params.publishedTo,
+            modifiedFrom: params.modifiedFrom,
+            modifiedTo: params.modifiedTo,
+            sortBy: params.sortBy ?? "publishedDate",
             sortOrder: params.sortOrder ?? "desc",
           }}
         />
@@ -224,7 +271,19 @@ async function SearchResults({
             <h2 className="font-display text-2xl font-medium tracking-tight text-foreground">{params.query ? `“${params.query}”` : "Semua kerentanan"}</h2>
             <p className="mt-1 text-xs text-muted-foreground">{params.query ? "Hasil yang sesuai dengan kata kunci Anda." : "Gunakan filter untuk mempersempit direktori."}</p>
           </div>
-          <span className="data-tag hidden text-xs text-muted-foreground sm:block">{result.results.length.toString().padStart(2, "0")} / {DEFAULT_PAGE_SIZE.toString().padStart(2, "0")}</span>
+          <div className="flex items-center gap-3">
+            <a
+              href={rssHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 border border-border px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-accent hover:text-accent"
+              title="Langganan feed RSS untuk filter pencarian ini"
+            >
+              <Rss className="size-3.5 text-accent" aria-hidden="true" />
+              RSS
+            </a>
+            <span className="data-tag hidden text-xs text-muted-foreground sm:block">{result.results.length.toString().padStart(2, "0")} / {DEFAULT_PAGE_SIZE.toString().padStart(2, "0")}</span>
+          </div>
         </div>
         {result.available === false ? (
           <div role="alert" className="border border-border bg-muted/20 p-6 text-sm leading-6 text-muted-foreground">

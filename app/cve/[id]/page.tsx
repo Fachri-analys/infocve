@@ -18,6 +18,7 @@ import { CisaKevCard } from "@/components/cve/cisa-kev-card";
 import { PriorityCard } from "@/components/cve/priority-card";
 import { SourceBadge } from "@/components/cve/source-badge";
 import { CVEDescription } from "@/components/cve/cve-description";
+import { ActionSummaryCard } from "@/components/cve/action-summary-card";
 import { CveSourceAttribution } from "@/components/cve/source-attribution";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -224,6 +225,7 @@ export default async function CVEDetailPage({ params }: CVEPageProps) {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start">
         <div className="space-y-6 lg:col-span-2">
+          <ActionSummaryCard cve={cve} />
           <Card className="border-t-2 border-t-accent">
             <CardHeader>
               <p className="eyebrow text-[10px]">Ringkasan teknis</p>
@@ -247,27 +249,33 @@ export default async function CVEDetailPage({ params }: CVEPageProps) {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-0">
-              {cve.affected.map((item, idx) => (
-                <div
-                  key={`${item.vendor}-${item.product}-${idx}`}
-                  className="flex flex-col gap-1 border-b border-border py-4 first:border-t sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div>
-                    <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-                      <Building2 className="size-3.5 text-muted-foreground" />
-                      {item.vendor}
-                    </p>
-                    <p className="text-sm text-muted-foreground">{item.product}</p>
+              {cve.affected && cve.affected.length > 0 ? (
+                cve.affected.map((item, idx) => (
+                  <div
+                    key={`${item.vendor}-${item.product}-${idx}`}
+                    className="flex flex-col gap-1 border-b border-border py-4 first:border-t sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div>
+                      <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                        <Building2 className="size-3.5 text-muted-foreground" />
+                        {item.vendor}
+                      </p>
+                      <p className="text-sm text-muted-foreground">{item.product}</p>
+                    </div>
+                    <div className="data-tag flex flex-wrap gap-1.5">
+                      {(item.versions ?? []).map((v) => (
+                        <span key={v} className="rounded-md border border-border bg-background px-2 py-0.5 text-xs text-foreground">
+                          {v}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                  <div className="data-tag flex flex-wrap gap-1.5">
-                    {item.versions.map((v) => (
-                      <span key={v} className="rounded-md border border-border bg-background px-2 py-0.5 text-xs text-foreground">
-                        {v}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ))}
+                ))
+              ) : (
+                <p className="py-4 text-xs text-muted-foreground">
+                  Informasi produk terdampak terperinci belum tersedia atau masih dalam proses analisis CNA/NVD.
+                </p>
+              )}
             </CardContent>
           </Card>
 
@@ -290,9 +298,9 @@ export default async function CVEDetailPage({ params }: CVEPageProps) {
             </CardContent>
           </Card>
 
-          <CWECard items={cve.cwe} />
+          <CWECard items={cve.cwe ?? []} />
           <Timeline publishedDate={cve.publishedDate} lastModifiedDate={cve.lastModifiedDate} />
-          <ReferenceCard references={cve.references} />
+          <ReferenceCard references={cve.references ?? []} />
           <CveSourceAttribution cveId={cve.id} observations={cve.sourceObservations ?? []} />
         </div>
       </div>

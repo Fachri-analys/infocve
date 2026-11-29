@@ -1,6 +1,14 @@
 import { Gauge } from "lucide-react";
 
-import type { CVSSMetrics } from "@/types/cve";
+import type {
+  AttackComplexity,
+  AttackVector,
+  CVSSMetrics,
+  ImpactValue,
+  PrivilegesRequired,
+  ScopeValue,
+  UserInteraction,
+} from "@/types/cve";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SeverityBadge } from "@/components/cve/severity-badge";
 import { formatCvssScore } from "@/utils/format";
@@ -49,6 +57,14 @@ function ScoreMeter({ score }: { score: number }) {
 export function CVSSCard({ cvss }: { cvss: CVSSMetrics }) {
   const isV4 = cvss.version === "4.0";
 
+  const getAttackVector = (av: AttackVector) => attackVectorLabel[av] ?? { label: av || "Lokal", explanation: "Vektor serangan tidak terdefinisi." };
+  const getAttackComplexity = (ac: AttackComplexity) => attackComplexityLabel[ac] ?? { label: ac || "Rendah", explanation: "Kompleksitas serangan tidak terdefinisi." };
+  const getPrivilegesRequired = (pr: PrivilegesRequired) => privilegesRequiredLabel[pr] ?? { label: pr || "Tidak Ada", explanation: "Hak akses tidak terdefinisi." };
+  const getUserInteraction = (ui: UserInteraction) => userInteractionLabel[ui] ?? { label: ui || "Tidak Perlu", explanation: "Interaksi pengguna tidak terdefinisi." };
+  const getScope = (sc: ScopeValue) => scopeLabel[sc] ?? { label: sc || "Tidak Didefinisikan", explanation: "Cakupan tidak terdefinisi." };
+  const getImpact = (val?: ImpactValue | string) => (val && val in impactLabel) ? impactLabel[val as ImpactValue] : { label: val || "Tidak Ada", explanation: "Dampak belum didefinisikan atau tidak tersedia." };
+  const getAttackRequirements = (ar?: "NONE" | "PRESENT") => (ar && ar in attackRequirementsLabel) ? attackRequirementsLabel[ar] : { label: ar || "Tidak Ada", explanation: "Tidak ada prasyarat khusus." };
+
   return (
     <Card>
       <CardHeader>
@@ -74,62 +90,62 @@ export function CVSSCard({ cvss }: { cvss: CVSSMetrics }) {
         </p>
 
         <div className="pt-1">
-          <MetricRow label="Attack Vector" value={attackVectorLabel[cvss.attackVector].label} explanation={attackVectorLabel[cvss.attackVector].explanation} />
-          <MetricRow label="Attack Complexity" value={attackComplexityLabel[cvss.attackComplexity].label} explanation={attackComplexityLabel[cvss.attackComplexity].explanation} />
+          <MetricRow label="Attack Vector" value={getAttackVector(cvss.attackVector).label} explanation={getAttackVector(cvss.attackVector).explanation} />
+          <MetricRow label="Attack Complexity" value={getAttackComplexity(cvss.attackComplexity).label} explanation={getAttackComplexity(cvss.attackComplexity).explanation} />
           {isV4 && cvss.attackRequirements && (
             <MetricRow
               label="Attack Requirements"
-              value={attackRequirementsLabel[cvss.attackRequirements].label}
-              explanation={attackRequirementsLabel[cvss.attackRequirements].explanation}
+              value={getAttackRequirements(cvss.attackRequirements).label}
+              explanation={getAttackRequirements(cvss.attackRequirements).explanation}
             />
           )}
-          <MetricRow label="Privileges Required" value={privilegesRequiredLabel[cvss.privilegesRequired].label} explanation={privilegesRequiredLabel[cvss.privilegesRequired].explanation} />
-          <MetricRow label="User Interaction" value={userInteractionLabel[cvss.userInteraction].label} explanation={userInteractionLabel[cvss.userInteraction].explanation} />
+          <MetricRow label="Privileges Required" value={getPrivilegesRequired(cvss.privilegesRequired).label} explanation={getPrivilegesRequired(cvss.privilegesRequired).explanation} />
+          <MetricRow label="User Interaction" value={getUserInteraction(cvss.userInteraction).label} explanation={getUserInteraction(cvss.userInteraction).explanation} />
           {!isV4 && (
-            <MetricRow label="Scope" value={scopeLabel[cvss.scope].label} explanation={scopeLabel[cvss.scope].explanation} />
+            <MetricRow label="Scope" value={getScope(cvss.scope).label} explanation={getScope(cvss.scope).explanation} />
           )}
 
-          {isV4 && cvss.vulnerableSystemImpact ? (
+          {isV4 && cvss.vulnerableSystemImpact && (cvss.vulnerableSystemImpact.confidentiality || cvss.vulnerableSystemImpact.integrity || cvss.vulnerableSystemImpact.availability) ? (
             <>
               <div className="mt-4 mb-2 text-xs font-semibold uppercase tracking-wider text-accent">
                 Vulnerable System Impact (Sistem Rentan Utama)
               </div>
               <MetricRow
                 label="Confidentiality (VC)"
-                value={impactLabel[cvss.vulnerableSystemImpact.confidentiality].label}
+                value={getImpact(cvss.vulnerableSystemImpact.confidentiality).label}
                 explanation="Dampak kerahasiaan pada sistem rentan utama."
               />
               <MetricRow
                 label="Integrity (VI)"
-                value={impactLabel[cvss.vulnerableSystemImpact.integrity].label}
+                value={getImpact(cvss.vulnerableSystemImpact.integrity).label}
                 explanation="Dampak integritas pada sistem rentan utama."
               />
               <MetricRow
                 label="Availability (VA)"
-                value={impactLabel[cvss.vulnerableSystemImpact.availability].label}
+                value={getImpact(cvss.vulnerableSystemImpact.availability).label}
                 explanation="Dampak ketersediaan pada sistem rentan utama."
               />
             </>
           ) : null}
 
-          {isV4 && cvss.subsequentSystemImpact ? (
+          {isV4 && cvss.subsequentSystemImpact && (cvss.subsequentSystemImpact.confidentiality || cvss.subsequentSystemImpact.integrity || cvss.subsequentSystemImpact.availability) ? (
             <>
               <div className="mt-4 mb-2 text-xs font-semibold uppercase tracking-wider text-accent">
                 Subsequent System Impact (Sistem Lanjutan)
               </div>
               <MetricRow
                 label="Confidentiality (SC)"
-                value={impactLabel[cvss.subsequentSystemImpact.confidentiality].label}
+                value={getImpact(cvss.subsequentSystemImpact.confidentiality).label}
                 explanation="Dampak kerahasiaan pada sistem sekunder/lanjutan."
               />
               <MetricRow
                 label="Integrity (SI)"
-                value={impactLabel[cvss.subsequentSystemImpact.integrity].label}
+                value={getImpact(cvss.subsequentSystemImpact.integrity).label}
                 explanation="Dampak integritas pada sistem sekunder/lanjutan."
               />
               <MetricRow
                 label="Availability (SA)"
-                value={impactLabel[cvss.subsequentSystemImpact.availability].label}
+                value={getImpact(cvss.subsequentSystemImpact.availability).label}
                 explanation="Dampak ketersediaan pada sistem sekunder/lanjutan."
               />
             </>
@@ -139,17 +155,17 @@ export function CVSSCard({ cvss }: { cvss: CVSSMetrics }) {
             <>
               <MetricRow
                 label={cvssMetricInfo.confidentiality.label}
-                value={impactLabel[cvss.confidentialityImpact].label}
+                value={getImpact(cvss.confidentialityImpact).label}
                 explanation={cvssMetricInfo.confidentiality.description}
               />
               <MetricRow
                 label={cvssMetricInfo.integrity.label}
-                value={impactLabel[cvss.integrityImpact].label}
+                value={getImpact(cvss.integrityImpact).label}
                 explanation={cvssMetricInfo.integrity.description}
               />
               <MetricRow
                 label={cvssMetricInfo.availability.label}
-                value={impactLabel[cvss.availabilityImpact].label}
+                value={getImpact(cvss.availabilityImpact).label}
                 explanation={cvssMetricInfo.availability.description}
               />
             </>

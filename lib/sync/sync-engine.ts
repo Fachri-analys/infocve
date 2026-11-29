@@ -9,6 +9,12 @@ import { EpssSourceAdapter } from "@/lib/sources/epss";
 import { NotificationEngine } from "@/lib/notifications/notification-engine";
 import { syncNvdToNeon } from "./neon-nvd-sync";
 
+export interface SyncOptions {
+  hours?: number;
+  maxItems?: number;
+  forceRecent?: boolean;
+}
+
 export interface SyncRunResult {
   sourceId: string;
   success: boolean;
@@ -26,10 +32,10 @@ export class SyncEngine {
   /**
    * Run synchronization across all configured sources
    */
-  static async runFullSync(): Promise<{ results: SyncRunResult[]; totalSynced: number }> {
+  static async runFullSync(options: SyncOptions = {}): Promise<{ results: SyncRunResult[]; totalSynced: number }> {
     if (process.env.DATABASE_URL?.trim() || process.env.POSTGRES_URL?.trim()) {
       const started = Date.now();
-      const result = await syncNvdToNeon();
+      const result = await syncNvdToNeon(options);
       const summary: SyncRunResult = {
         sourceId: "NVD",
         success: result.acquired && (result.complete || result.pagesProcessed > 0),
@@ -61,7 +67,7 @@ export class SyncEngine {
       totalSynced += kevResult.itemsSynced;
 
       // 2. Sync Recent & Latest CVEs from NVD with multi-source enrichment
-      const nvdResult = await this.syncNvdFeeds();
+      const nvdResult = await this.syncNvdFeeds(options);
       results.push(nvdResult);
       totalSynced += nvdResult.itemsSynced;
 
@@ -157,22 +163,24 @@ export class SyncEngine {
   /**
    * Sync NVD latest and recently modified feeds + enrich with EPSS, CISA, GHSA.
    *
-   * Fetches a wider window (up to 50 per feed) and does NOT silently swallow
-   * NVD failures — if both feeds fail the result reports the error.
+   * Fetches a bounded window of recent CVEs according to options or SYNC_INTERVAL_HOURS.
    */
-  private static async syncNvdFeeds(): Promise<SyncRunResult> {
+  private static async syncNvdFeeds(options: SyncOptions = {}): Promise<SyncRunResult> {
     const startTime = Date.now();
     const runId = this.logSyncStart("NVD");
 
     try {
       const now = new Date();
-      const start = new Date(now.getTime() - 120 * 86_400_000).toISOString();
+      const hours = Math.max(1, options.hours ?? (parseInt(process.env.SYNC_INTERVAL_HOURS || "6", 10) || 6));
+      const maxItems = Math.max(1, options.maxItems ?? (parseInt(process.env.SYNC_MAX_ITEMS_PER_RUN || "100", 10) || 100));
+      const start = new Date(now.getTime() - hours * 3_600_000).toISOString();
       const end = now.toISOString();
       const allCves = new Map<string, ReturnType<typeof normalizeNvdCveRecords>[number]>();
       let totalResults = 0;
-      for (let startIndex = 0; ; startIndex += 2_000) {
+      for (let startIndex = 0; allCves.size < maxItems; startIndex += 100) {
         await acquireNvdSyncSlot();
-        const response = await fetchNvd({ pubStartDate: start, pubEndDate: end, resultsPerPage: 2_000, startIndex }, { noStore: true, timeoutMs: 20_000 });
+        const pageSize = Math.min(100, maxItems - allCves.size);
+        const response = await fetchNvd({ lastModStartDate: start, lastModEndDate: end, resultsPerPage: pageSize, startIndex }, { noStore: true, timeoutMs: 20_000 });
         totalResults = response.totalResults;
         const records = normalizeNvdCveRecords(response.vulnerabilities.map(({ cve }) => cve), true);
         const enrichedEntities = await Promise.all(records.map((cve) => fillMissingCveEntities(cve)));

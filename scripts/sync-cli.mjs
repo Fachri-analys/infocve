@@ -31,8 +31,20 @@ const defaultEnv = loadEnvFile(path.join(rootDir, ".env"));
 const adminSecret = process.env.ADMIN_SECRET || localEnv.ADMIN_SECRET || defaultEnv.ADMIN_SECRET;
 const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || localEnv.NEXT_PUBLIC_SITE_URL || defaultEnv.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
+// Argumen opsional: jam (hours) dan limit
+const args = process.argv.slice(2);
+let hours = parseInt(process.env.SYNC_INTERVAL_HOURS || localEnv.SYNC_INTERVAL_HOURS || defaultEnv.SYNC_INTERVAL_HOURS || "6", 10);
+let limit = parseInt(process.env.SYNC_MAX_ITEMS_PER_RUN || localEnv.SYNC_MAX_ITEMS_PER_RUN || defaultEnv.SYNC_MAX_ITEMS_PER_RUN || "100", 10);
+
+for (const arg of args) {
+  if (arg.startsWith("--hours=")) hours = parseInt(arg.split("=")[1], 10);
+  else if (arg.startsWith("--limit=")) limit = parseInt(arg.split("=")[1], 10);
+  else if (!isNaN(parseInt(arg, 10))) hours = parseInt(arg, 10);
+}
+
 console.log("\n=======================================================");
 console.log(" 🔄 InfoCVE Data Synchronization CLI");
+console.log(` ⏱️  Rentang Waktu: ${hours} jam terakhir | Batas: maks ${limit} entri`);
 console.log("=======================================================\n");
 
 if (!adminSecret) {
@@ -55,6 +67,7 @@ try {
       "Content-Type": "application/json",
       "User-Agent": "InfoCVE-CLI/0.1.0",
     },
+    body: JSON.stringify({ hours, limit, forceRecent: true }),
   });
 
   const duration = ((Date.now() - startTime) / 1000).toFixed(2);
