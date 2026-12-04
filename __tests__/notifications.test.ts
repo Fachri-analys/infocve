@@ -36,6 +36,49 @@ describe("Notification Engine", () => {
       expect(validateWebhookUrl("https://[::ffff:169.254.169.254]/latest/meta-data").valid).toBe(false);
     });
 
+    it("filters alerts by vendor watchlist and KEV-only policy", () => {
+      const prevWatch = process.env.NOTIFICATION_WATCH_VENDORS;
+      const prevKev = process.env.NOTIFICATION_KEV_ONLY;
+      try {
+        const sampleCve = {
+          id: "CVE-2026-0001",
+          title: "Nginx HTTP/2 issue",
+          vendor: "nginx",
+          product: "nginx",
+          publishedDate: "2026-01-01T00:00:00Z",
+          lastModifiedDate: "2026-01-01T00:00:00Z",
+          vulnStatus: "Analyzed",
+          descriptionEn: "Test",
+          descriptionId: "Uji",
+          translationStatus: "COMPLETED",
+          category: "web-application",
+          cwe: [],
+          affected: [],
+          references: [],
+          sources: ["NVD"],
+          cisaKev: { isKev: false },
+        } as unknown as CVE;
+
+        process.env.NOTIFICATION_WATCH_VENDORS = "postgresql, laravel";
+        delete process.env.NOTIFICATION_KEV_ONLY;
+        expect(NotificationEngine.matchesNotificationPolicy(sampleCve)).toBe(false);
+
+        process.env.NOTIFICATION_WATCH_VENDORS = "nginx, postgresql";
+        expect(NotificationEngine.matchesNotificationPolicy(sampleCve)).toBe(true);
+
+        process.env.NOTIFICATION_KEV_ONLY = "true";
+        expect(NotificationEngine.matchesNotificationPolicy(sampleCve)).toBe(false);
+
+        sampleCve.cisaKev = { isKev: true };
+        expect(NotificationEngine.matchesNotificationPolicy(sampleCve)).toBe(true);
+      } finally {
+        if (prevWatch === undefined) delete process.env.NOTIFICATION_WATCH_VENDORS;
+        else process.env.NOTIFICATION_WATCH_VENDORS = prevWatch;
+        if (prevKev === undefined) delete process.env.NOTIFICATION_KEV_ONLY;
+        else process.env.NOTIFICATION_KEV_ONLY = prevKev;
+      }
+    });
+
     it("rejects private and link-local IP addresses", () => {
       expect(validateWebhookUrl("https://10.0.0.1/webhook").valid).toBe(false);
       expect(validateWebhookUrl("https://192.168.1.100/webhook").valid).toBe(false);

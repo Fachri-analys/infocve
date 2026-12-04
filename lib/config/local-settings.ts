@@ -10,6 +10,8 @@ export interface LocalSettingsView {
   syncMaxItemsPerRun: number;
   notificationsEnabled: boolean;
   notificationWebhookUrl: string;
+  notificationWatchVendors: string;
+  notificationKevOnly: boolean;
   translationUrl: string;
   dependencyScanRetentionDays: number;
   hasNvdApiKey: boolean;
@@ -23,6 +25,8 @@ export interface LocalSettingsUpdateInput {
   syncMaxItemsPerRun?: number;
   notificationsEnabled?: boolean;
   notificationWebhookUrl?: string;
+  notificationWatchVendors?: string;
+  notificationKevOnly?: boolean;
   translationUrl?: string;
   dependencyScanRetentionDays?: number;
   nvdApiKey?: string;
@@ -89,6 +93,8 @@ export function getLocalSettingsView(): LocalSettingsView {
     syncMaxItemsPerRun: Math.max(10, parseInt(process.env.SYNC_MAX_ITEMS_PER_RUN || "100", 10) || 100),
     notificationsEnabled: process.env.NOTIFICATIONS_ENABLED === "true" || process.env.NOTIFICATIONS_ENABLED === "1",
     notificationWebhookUrl: process.env.NOTIFICATION_WEBHOOK_URL?.trim() ?? "",
+    notificationWatchVendors: process.env.NOTIFICATION_WATCH_VENDORS?.trim() ?? "",
+    notificationKevOnly: process.env.NOTIFICATION_KEV_ONLY === "true" || process.env.NOTIFICATION_KEV_ONLY === "1",
     translationUrl: process.env.INFOCVE_TRANSLATION_URL?.trim() ?? "",
     dependencyScanRetentionDays: Math.max(1, parseInt(process.env.DEPENDENCY_SCAN_RETENTION_DAYS || "30", 10) || 30),
     hasNvdApiKey: Boolean(process.env.NVD_API_KEY?.trim()),
@@ -149,6 +155,20 @@ export function validateLocalSettingsInput(input: LocalSettingsUpdateInput): {
       if (!check.valid) return { ok: false, error: check.error ?? "URL webhook tidak valid." };
     }
     envUpdates.NOTIFICATION_WEBHOOK_URL = webhookUrl;
+  }
+
+  if (input.notificationWatchVendors !== undefined) {
+    const cleaned = sanitizeEnvValue(input.notificationWatchVendors)
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .slice(0, 50)
+      .join(", ");
+    envUpdates.NOTIFICATION_WATCH_VENDORS = cleaned;
+  }
+
+  if (input.notificationKevOnly !== undefined) {
+    envUpdates.NOTIFICATION_KEV_ONLY = input.notificationKevOnly ? "true" : "false";
   }
 
   if (input.translationUrl !== undefined) {

@@ -1,0 +1,14 @@
+# InfoCVE
+
+> Basis pengetahuan kerentanan siber (CVE) berbahasa Indonesia yang menggabungkan NVD (NIST), CISA KEV, FIRST EPSS, OSV.dev, dan GitHub Security Advisories (GHSA).
+
+## Halaman Utama
+- [Beranda](/) — Ringkasan katalog CVE terbaru, tingkat keparahan kritis/tinggi, vendor dan produk populer.
+- [Cari CVE](/search) — Pencarian dan filter CVE berdasarkan tingkat keparahan, tahun, vendor, produk, CWE, kategori, CISA KEV, PoC, dan rentang tanggal.
+- [Dashboard](/dashboard) — Statistik distribusi CVSS (v2.0, v3.0, v3.1, v4.0), status CISA KEV, EPSS, dan tren kerentanan.
+- [Pemindai Dependency npm](/dependency-scanner) — Pemindaian statis `package.json` dan `package-lock.json` terhadap OSV.dev dan GHSA dengan ekspor laporan JSON/PDF.
+- [Sumber Data](/sources) — Transparansi sumber data, metodologi triase prioritas (P1–P4), dan ketentuan lisensi.
+- [Glosarium](/glossary) — Penjelasan istilah keamanan siber, CVSS, CWE, EPSS, dan CISA KEV dalam Bahasa Indonesia.
+
+## Feed & Otomasi
+- [Feed RSS CVE](/api/feed.xml) — Feed RSS 2.0 yang mendukung filter query (`q`, `vendor`, `product`, `cwe`, `category`, `severity`, `cisaKevOnly`, `hasPocOnly`).

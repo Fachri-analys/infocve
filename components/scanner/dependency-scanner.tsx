@@ -153,9 +153,9 @@ export function DependencyScanner() {
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8 animate-fade-in">
       <div className="mb-8 max-w-3xl">
         <p className="eyebrow mb-3 text-[10px]">Keamanan rantai pasok · npm</p>
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground sm:text-5xl">Pindai dependency, pahami risikonya.</h1>
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground sm:text-5xl">Cek paket rentan sebelum rilis, langsung dari lockfile.</h1>
         <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">
-          Unggah manifest dan lockfile untuk memeriksa dependency langsung maupun transitif terhadap advisori CVE. File dibaca sebagai JSON; kode di dalamnya tidak dijalankan.
+          Unggah <code className="data-tag text-foreground">package.json</code> dan <code className="data-tag text-foreground">package-lock.json</code> untuk mendeteksi CVE pada dependency langsung maupun transitif lewat OSV.dev dan GitHub Advisories, lengkap dengan prioritas P1–P4, versi perbaikan minimum, serta ekspor laporan JSON/PDF.
         </p>
       </div>
 
@@ -185,9 +185,9 @@ export function DependencyScanner() {
                 <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
                   <Button type="submit" disabled={!manifestFile || !lockFile || busy}>
                     {busy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : report ? <RotateCcw aria-hidden="true" /> : <ShieldAlert aria-hidden="true" />}
-                    {busy ? "Memindai…" : report && compareWithPrevious ? "Pindai ulang & verifikasi" : report ? "Pindai ulang" : "Mulai pemindaian"}
+                    {busy ? "Memindai…" : report && compareWithPrevious ? "Pindai ulang & verifikasi" : report ? "Pindai ulang" : "Pindai & Lihat Risiko"}
                   </Button>
-                  <span className="text-xs text-muted-foreground">Maksimum 1 MB per file, 2 MB total.</span>
+                  <span className="text-xs text-muted-foreground">Maksimum 1 MB per file (2 MB total). Kode tidak dijalankan dan file mentah tidak disimpan.</span>
                 </div>
               </form>
             </CardContent>

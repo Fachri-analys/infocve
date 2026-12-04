@@ -72,6 +72,8 @@ describe("local settings guard, validation, and .env.local persistence", () => {
       syncMaxItemsPerRun: 250,
       notificationsEnabled: true,
       notificationWebhookUrl: "https://discord.com/api/webhooks/123/abc",
+      notificationWatchVendors: "nginx, , postgresql",
+      notificationKevOnly: true,
       translationUrl: "https://translate.example.com/translate",
       dependencyScanRetentionDays: 30,
     });
@@ -79,6 +81,8 @@ describe("local settings guard, validation, and .env.local persistence", () => {
     if (valid.ok) {
       expect(valid.envUpdates.SYNC_INTERVAL_HOURS).toBe("12");
       expect(valid.envUpdates.SYNC_MAX_ITEMS_PER_RUN).toBe("250");
+      expect(valid.envUpdates.NOTIFICATION_WATCH_VENDORS).toBe("nginx, postgresql");
+      expect(valid.envUpdates.NOTIFICATION_KEV_ONLY).toBe("true");
     }
   });
 

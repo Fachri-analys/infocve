@@ -144,6 +144,37 @@ export class NotificationEngine {
   }
 
   /**
+   * Checks whether a CVE matches optional watchlist/KEV notification filters.
+   * When no filters are configured, all CVEs pass.
+   */
+  static matchesNotificationPolicy(cve: CVE): boolean {
+    const kevOnly = process.env.NOTIFICATION_KEV_ONLY === "true" || process.env.NOTIFICATION_KEV_ONLY === "1";
+    if (kevOnly && !cve.cisaKev?.isKev) {
+      return false;
+    }
+
+    const rawWatch = process.env.NOTIFICATION_WATCH_VENDORS?.trim();
+    if (!rawWatch) return true;
+
+    const terms = rawWatch
+      .split(",")
+      .map((item) => item.trim().toLowerCase())
+      .filter(Boolean);
+    if (terms.length === 0) return true;
+
+    const haystacks = [
+      cve.vendor,
+      cve.product,
+      cve.title,
+      ...(cve.affected ?? []).flatMap((item) => [item.vendor, item.product]),
+    ]
+      .filter((v): v is string => Boolean(v))
+      .map((v) => v.toLowerCase());
+
+    return terms.some((term) => haystacks.some((text) => text.includes(term)));
+  }
+
+  /**
    * Dispatch vulnerability alert to configured channels if enabled.
    * Enforces HTTPS validation, SSRF protection against private/loopback IPs,
    * disallows redirect following (redirect: "error"), deduplicates per cve_id,
@@ -151,6 +182,10 @@ export class NotificationEngine {
    */
   static async dispatchVulnerabilityAlert(cve: CVE): Promise<boolean> {
     if (!this.isEnabled()) {
+      return false;
+    }
+
+    if (!this.matchesNotificationPolicy(cve)) {
       return false;
     }
 

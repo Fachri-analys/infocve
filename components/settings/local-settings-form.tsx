@@ -39,6 +39,8 @@ export function LocalSettingsForm({ initialSettings }: { initialSettings: LocalS
           syncMaxItemsPerRun: settings.syncMaxItemsPerRun,
           notificationsEnabled: settings.notificationsEnabled,
           notificationWebhookUrl: settings.notificationWebhookUrl,
+          notificationWatchVendors: settings.notificationWatchVendors,
+          notificationKevOnly: settings.notificationKevOnly,
           translationUrl: settings.translationUrl,
           dependencyScanRetentionDays: settings.dependencyScanRetentionDays,
           nvdApiKey: nvdApiKey || undefined,
@@ -191,6 +193,29 @@ export function LocalSettingsForm({ initialSettings }: { initialSettings: LocalS
               className={INPUT_CLASS}
             />
           </div>
+          <div>
+            <Label htmlFor="notificationWatchVendors" className="mb-2 block">
+              Filter Vendor / Produk Dipantau (opsional)
+            </Label>
+            <input
+              id="notificationWatchVendors"
+              type="text"
+              placeholder="contoh: nginx, postgresql, laravel, nextjs"
+              value={settings.notificationWatchVendors}
+              onChange={(e) => setSettings((s) => ({ ...s, notificationWatchVendors: e.target.value }))}
+              className={INPUT_CLASS}
+            />
+            <p className="mt-1.5 text-xs text-muted-foreground">Pisahkan dengan koma. Kosongkan untuk menerima semua CVE.</p>
+          </div>
+          <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-foreground">
+            <input
+              type="checkbox"
+              checked={settings.notificationKevOnly}
+              onChange={(e) => setSettings((s) => ({ ...s, notificationKevOnly: e.target.checked }))}
+              className="size-4 shrink-0 rounded border-border accent-accent focus-visible:ring-2 focus-visible:ring-ring"
+            />
+            Hanya kirim notifikasi jika termasuk CISA KEV (eksploitasi aktif)
+          </label>
         </CardContent>
       </Card>
 

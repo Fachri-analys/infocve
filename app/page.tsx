@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Database } from "lucide-react";
 
@@ -27,7 +28,8 @@ export const revalidate = 0;
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const featuredTerms = glossaryTerms.slice(0, 4);
 
   const websiteJsonLd = {
@@ -58,8 +60,8 @@ export default function HomePage() {
 
   return (
     <div className="min-h-full">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(websiteJsonLd) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(organizationJsonLd) }} />
+      <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(websiteJsonLd) }} />
+      <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(organizationJsonLd) }} />
 
       {/* HERO */}
       <section className="home-hero navy-panel border-b border-border">
@@ -76,8 +78,8 @@ export default function HomePage() {
               <span className="text-accent">Pahami risikonya.</span>
             </h1>
             <p className="mt-6 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
-              Telusuri CVE berdasarkan ID, vendor, produk, atau kata kunci. Baca penjelasan dalam Bahasa Indonesia,
-              lalu nilai urgensinya dari CVSS, EPSS, dan CISA KEV.
+              Cari ribuan CVE dalam Bahasa Indonesia, lihat apakah sudah dieksploitasi aktif (CISA KEV &amp; EPSS), dan
+              putuskan pembaruan mana yang perlu didahulukan — tanpa perlu mencocokkan banyak situs secara manual.
             </p>
 
             <div className="home-search mt-8 max-w-3xl">
@@ -90,6 +92,9 @@ export default function HomePage() {
             <div className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-sm">
               <Link href="/search?severity=CRITICAL" className="inline-flex items-center gap-1.5 text-foreground underline-offset-4 transition-colors hover:text-accent hover:underline">
                 Jelajahi CVE kritis <ArrowUpRight className="size-3.5" />
+              </Link>
+              <Link href="/dependency-scanner" className="inline-flex items-center gap-1.5 text-foreground underline-offset-4 transition-colors hover:text-accent hover:underline">
+                Pindai package.json <ArrowUpRight className="size-3.5" />
               </Link>
               <Link href="/glossary" className="inline-flex items-center gap-1.5 text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline">
                 Pelajari istilah <ArrowUpRight className="size-3.5" />

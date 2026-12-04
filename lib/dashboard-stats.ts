@@ -531,7 +531,18 @@ export function computeEpssStats(
   };
 }
 
+const DASHBOARD_CACHE_TTL_MS = 5 * 60 * 1000;
+let dashboardCache: { data: DashboardData; expiresAt: number } | null = null;
+
+export function invalidateDashboardCache(): void {
+  dashboardCache = null;
+}
+
 export async function getDashboardData(): Promise<DashboardData> {
+  if (dashboardCache && Date.now() < dashboardCache.expiresAt) {
+    return dashboardCache.data;
+  }
+
   const cisaKevAdapter = new CisaKevSourceAdapter();
   const epssAdapter = new EpssSourceAdapter();
 
@@ -541,7 +552,11 @@ export async function getDashboardData(): Promise<DashboardData> {
         getNeonDashboardAggregates(),
         cisaKevAdapter.fetchCatalog().catch(() => new Map<string, CisaKevEntry>()),
       ]);
-      return buildNeonDashboardData(aggregates, cisaCatalog);
+      const data = buildNeonDashboardData(aggregates, cisaCatalog);
+      if (data.dataAvailable) {
+        dashboardCache = { data, expiresAt: Date.now() + DASHBOARD_CACHE_TTL_MS };
+      }
+      return data;
     }
 
     const [localResult, cisaCatalog] = await Promise.all([
@@ -569,7 +584,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     const criticalCount = severityDistribution.find((s) => s.severity === "CRITICAL")?.count ?? 0;
     const urgentCount = priorityStats.find((p) => p.tier === "P1")?.count ?? 0;
 
-    return {
+    const data: DashboardData = {
       dataAvailable: localCves.length > 0,
       totalSampleCves: localCves.length,
       sampleTimeRangeDays: 0,
@@ -590,6 +605,10 @@ export async function getDashboardData(): Promise<DashboardData> {
         epssHighThreatCount: epssStats.highRiskCount + epssStats.criticalRiskCount,
       },
     };
+    if (data.dataAvailable) {
+      dashboardCache = { data, expiresAt: Date.now() + DASHBOARD_CACHE_TTL_MS };
+    }
+    return data;
   } catch (error) {
     console.error("[Dashboard] Error compiling dashboard data:", error);
     return {
