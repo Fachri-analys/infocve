@@ -32,6 +32,8 @@ describe("Notification Engine", () => {
       expect(validateWebhookUrl("https://sub.localhost/webhook").valid).toBe(false);
       expect(validateWebhookUrl("https://127.0.0.1/webhook").valid).toBe(false);
       expect(validateWebhookUrl("https://[::1]/webhook").valid).toBe(false);
+      expect(validateWebhookUrl("https://[::ffff:127.0.0.1]/webhook").valid).toBe(false);
+      expect(validateWebhookUrl("https://[::ffff:169.254.169.254]/latest/meta-data").valid).toBe(false);
     });
 
     it("rejects private and link-local IP addresses", () => {

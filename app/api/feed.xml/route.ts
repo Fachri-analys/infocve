@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
 
-  const query = searchParams.get("q")?.trim() || undefined;
+  const query = searchParams.get("q")?.trim().slice(0, 200) || undefined;
   const vendor = searchParams.get("vendor")?.trim() || undefined;
   const product = searchParams.get("product")?.trim() || undefined;
   const cwe = searchParams.get("cwe")?.trim().toUpperCase() || undefined;

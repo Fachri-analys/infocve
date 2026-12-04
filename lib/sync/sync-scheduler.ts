@@ -2,15 +2,13 @@ import "server-only";
 import { SyncEngine } from "./sync-engine";
 
 let schedulerInitialized = false;
+let schedulerTimer: ReturnType<typeof setInterval> | null = null;
 
-/**
- * In-process background scheduler for automatic CVE synchronization.
- * Runs in long-lived Node.js runtimes (development, VPS, Docker, self-hosted).
- * Configurable via SYNC_INTERVAL_HOURS and SYNC_MAX_ITEMS_PER_RUN.
- */
-export function initSyncScheduler(): void {
-  if (schedulerInitialized) return;
-  schedulerInitialized = true;
+function startPeriodicSync(): void {
+  if (schedulerTimer) {
+    clearInterval(schedulerTimer);
+    schedulerTimer = null;
+  }
 
   if (process.env.SYNC_AUTO_ENABLED === "false" || process.env.SYNC_AUTO_ENABLED === "0") {
     console.log("[SyncScheduler] Background auto-sync dinonaktifkan (SYNC_AUTO_ENABLED=false).");
@@ -23,18 +21,37 @@ export function initSyncScheduler(): void {
 
   console.log(`[SyncScheduler] Penjadwal sinkronisasi otomatis aktif: setiap ${hours} jam (jendela: ${hours} jam, maks: ${maxItems} entri).`);
 
-  // Initial check on server boot
-  SyncEngine.autoSyncIfEmpty().catch((err) => {
-    console.error("[SyncScheduler] Initial auto-sync error:", err);
-  });
-
   // Periodic background interval
-  const timer = setInterval(() => {
+  schedulerTimer = setInterval(() => {
     console.log(`[SyncScheduler] Menjalankan sinkronisasi CVE berkala (${hours} jam terakhir)...`);
     SyncEngine.runFullSync({ hours, maxItems, forceRecent: true }).catch((err) => {
       console.error("[SyncScheduler] Periodic sync failed:", err);
     });
   }, intervalMs);
 
-  timer.unref?.();
+  schedulerTimer.unref?.();
+}
+
+/**
+ * In-process background scheduler for automatic CVE synchronization.
+ * Runs in long-lived Node.js runtimes (development, VPS, Docker, self-hosted).
+ * Configurable via SYNC_INTERVAL_HOURS and SYNC_MAX_ITEMS_PER_RUN.
+ */
+export function initSyncScheduler(): void {
+  if (schedulerInitialized) return;
+  schedulerInitialized = true;
+
+  startPeriodicSync();
+
+  if (process.env.SYNC_AUTO_ENABLED !== "false" && process.env.SYNC_AUTO_ENABLED !== "0") {
+    SyncEngine.autoSyncIfEmpty().catch((err) => {
+      console.error("[SyncScheduler] Initial auto-sync error:", err);
+    });
+  }
+}
+
+/** Reloads the in-process scheduler after local settings are updated. */
+export function restartSyncScheduler(): void {
+  schedulerInitialized = true;
+  startPeriodicSync();
 }

@@ -47,9 +47,9 @@ export async function GET() {
       dataSources: sources,
     });
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
+    console.error("[Health] Service health check failed:", err);
     return NextResponse.json(
-      { status: "unhealthy", error: errorMsg, timestamp: new Date().toISOString() },
+      { status: "unhealthy", error: "Service health check failed.", timestamp: new Date().toISOString() },
       { status: 500 }
     );
   }

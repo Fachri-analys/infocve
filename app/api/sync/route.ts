@@ -9,6 +9,13 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
+function parseBoundedInt(raw: string | number | null | undefined, min: number, max: number): number | undefined {
+  if (raw === null || raw === undefined || raw === "") return undefined;
+  const parsed = typeof raw === "number" ? Math.floor(raw) : parseInt(raw, 10);
+  if (!Number.isFinite(parsed)) return undefined;
+  return Math.min(max, Math.max(min, parsed));
+}
+
 export async function GET(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) {
@@ -29,10 +36,8 @@ export async function GET(req: NextRequest) {
       }
     }
     const searchParams = req.nextUrl.searchParams;
-    const hoursParam = searchParams.get("hours");
-    const limitParam = searchParams.get("limit");
-    const hours = hoursParam ? Math.max(1, parseInt(hoursParam, 10)) : undefined;
-    const maxItems = limitParam ? Math.max(1, parseInt(limitParam, 10)) : undefined;
+    const hours = parseBoundedInt(searchParams.get("hours"), 1, 168);
+    const maxItems = parseBoundedInt(searchParams.get("limit"), 1, 2000);
 
     const { results, totalSynced } = await SyncEngine.runFullSync({ hours, maxItems, forceRecent: true });
     const status = summarizeSyncStatus(results);
@@ -94,8 +99,8 @@ export async function POST(req: NextRequest) {
     }
 
     const searchParams = req.nextUrl.searchParams;
-    const hours = body.hours ?? (searchParams.get("hours") ? Math.max(1, parseInt(searchParams.get("hours")!, 10)) : undefined);
-    const maxItems = body.limit ?? (searchParams.get("limit") ? Math.max(1, parseInt(searchParams.get("limit")!, 10)) : undefined);
+    const hours = parseBoundedInt(body.hours ?? searchParams.get("hours"), 1, 168);
+    const maxItems = parseBoundedInt(body.limit ?? searchParams.get("limit"), 1, 2000);
     const forceRecent = body.forceRecent ?? (body.force ? false : true);
 
     const { results, totalSynced } = await SyncEngine.runFullSync({ hours, maxItems, forceRecent });
@@ -109,9 +114,9 @@ export async function POST(req: NextRequest) {
       results,
     }, { status: status === "failed" ? 500 : 200 });
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
+    console.error("[Sync] Manual sync failed:", err);
     return NextResponse.json(
-      { status: "error", error: errorMsg, timestamp: new Date().toISOString() },
+      { status: "error", error: "Sync failed.", timestamp: new Date().toISOString() },
       { status: 500 }
     );
   }

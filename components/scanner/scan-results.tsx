@@ -1,6 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { isSafeUrl } from "@/lib/security";
 import type { DependencyFinding, DependencyScanReport } from "@/lib/scanner/types";
 
 export function ScanResults({ report, busy, onDownload }: { report: DependencyScanReport; busy: boolean; onDownload: (format: "json" | "pdf") => void }) {
@@ -55,9 +56,9 @@ export function ScanResults({ report, busy, onDownload }: { report: DependencySc
               </div>
               <p className="mt-1 text-muted-foreground">{source.rightsNote}</p>
               <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-                <a href={source.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">Sumber / record</a>
-                {source.termsUrl && <a href={source.termsUrl} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">Ketentuan resmi</a>}
-                {source.additionalTermsUrl && <a href={source.additionalTermsUrl} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">CVE Program Terms</a>}
+                {isSafeUrl(source.sourceUrl) && <a href={source.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">Sumber / record</a>}
+                {isSafeUrl(source.termsUrl) && <a href={source.termsUrl} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">Ketentuan resmi</a>}
+                {isSafeUrl(source.additionalTermsUrl) && <a href={source.additionalTermsUrl} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">CVE Program Terms</a>}
               </div>
             </div>)}
           </CardContent>
@@ -114,9 +115,9 @@ function FindingCard({ finding }: { finding: DependencyFinding }) {
               <p className="text-muted-foreground">{evidence.reason}</p>
               {evidence.dataRightsNote && <p className="text-muted-foreground">Ketentuan: {evidence.dataRightsNote}</p>}
               <div className="flex flex-wrap gap-x-4 gap-y-1">
-                {evidence.url && <a href={evidence.url} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">Buka sumber</a>}
-                {evidence.originUrl && <a href={evidence.originUrl} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">Asal record menurut OSV</a>}
-                {evidence.dataRightsUrl && <a href={evidence.dataRightsUrl} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">Ketentuan resmi</a>}
+                {isSafeUrl(evidence.url) && <a href={evidence.url} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">Buka sumber</a>}
+                {isSafeUrl(evidence.originUrl) && <a href={evidence.originUrl} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">Asal record menurut OSV</a>}
+                {isSafeUrl(evidence.dataRightsUrl) && <a href={evidence.dataRightsUrl} target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-4 hover:underline">Ketentuan resmi</a>}
               </div>
             </div>)}
             {finding.sourceEvidence.length === 0 && <p className="text-xs text-muted-foreground">Bukti sumber tidak tersedia pada pemindaian lama ini.</p>}
@@ -127,7 +128,7 @@ function FindingCard({ finding }: { finding: DependencyFinding }) {
           <p className="mt-3 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">{finding.advisoryDetails}</p>
         </details>}
         <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border pt-3">
-          {finding.references.map((reference) => <a key={`${reference.type}-${reference.url}`} href={reference.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-accent underline-offset-4 hover:underline">{reference.type === "ADVISORY" ? "Advisori eksternal" : reference.type === "VENDOR_ADVISORY" ? "Advisori vendor" : reference.type === "GITHUB_SECURITY_ADVISORIES" ? "GitHub Advisory" : reference.type === "OSV" ? "Record OSV" : reference.type} <ArrowUpRight className="size-3" aria-hidden="true" /></a>)}
+          {finding.references.filter((reference) => isSafeUrl(reference.url)).map((reference) => <a key={`${reference.type}-${reference.url}`} href={reference.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-accent underline-offset-4 hover:underline">{reference.type === "ADVISORY" ? "Advisori eksternal" : reference.type === "VENDOR_ADVISORY" ? "Advisori vendor" : reference.type === "GITHUB_SECURITY_ADVISORIES" ? "GitHub Advisory" : reference.type === "OSV" ? "Record OSV" : reference.type} <ArrowUpRight className="size-3" aria-hidden="true" /></a>)}
         </div>
       </CardContent>
     </Card>

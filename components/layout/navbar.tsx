@@ -1,15 +1,29 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Settings } from "lucide-react";
 
 import { Logo } from "@/components/layout/logo";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { NAV_LINKS, SITE_NAME } from "@/utils/constants";
 
+const emptySubscribe = () => () => {};
+function useIsLocalDevHost(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () =>
+      process.env.NODE_ENV === "development" &&
+      (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"),
+    () => false
+  );
+}
+
 export function Navbar() {
   const pathname = usePathname();
+  const isLocalDev = useIsLocalDevHost();
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 transition-colors duration-200">
@@ -48,6 +62,16 @@ export function Navbar() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-1">
+          {isLocalDev && (
+            <Link
+              href="/settings"
+              aria-label="Pengaturan lokal"
+              title="Pengaturan lokal (hanya localhost)"
+              className="inline-flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Settings className="size-4" aria-hidden="true" />
+            </Link>
+          )}
           <ThemeToggle />
           <MobileNav links={NAV_LINKS} />
         </div>

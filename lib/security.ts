@@ -6,7 +6,7 @@
  * Validates whether an external URL is safe to render as a clickable link.
  * Only allows 'http:' and 'https:' protocols to prevent XSS via 'javascript:', 'data:', 'file:', etc.
  */
-export function isSafeUrl(urlStr?: string): boolean {
+export function isSafeUrl(urlStr?: string | null): urlStr is string {
   if (!urlStr || typeof urlStr !== "string") return false;
   try {
     const parsed = new URL(urlStr);

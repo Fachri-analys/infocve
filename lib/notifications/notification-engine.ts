@@ -12,43 +12,62 @@ export interface NotificationPayload {
   url: string;
 }
 
+function isPrivateIpv4(host: string): boolean {
+  const ipv4Regex = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+  const match = host.match(ipv4Regex);
+  if (!match) return false;
+  const octets = match.slice(1, 5).map(Number);
+  if (octets.length !== 4 || octets.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
+  const o1 = octets[0]!;
+  const o2 = octets[1]!;
+  if (o1 === 0) return true; // 0.0.0.0/8
+  if (o1 === 10) return true; // 10.0.0.0/8
+  if (o1 === 127) return true; // 127.0.0.0/8
+  if (o1 === 169 && o2 === 254) return true; // 169.254.0.0/16
+  if (o1 === 172 && o2 >= 16 && o2 <= 31) return true; // 172.16.0.0/12
+  if (o1 === 192 && o2 === 168) return true; // 192.168.0.0/16
+  if (o1 >= 224) return true; // 224.0.0.0/4 multicast & reserved
+  return false;
+}
+
 function isPrivateOrLocalHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().trim();
+  const raw = hostname.toLowerCase().trim();
+  const host = raw.startsWith("[") && raw.endsWith("]") ? raw.slice(1, -1) : raw;
   if (host === "localhost" || host.endsWith(".localhost") || host === "local") {
     return true;
   }
 
-  // IPv6 loopback, unspecified, link-local, unique-local
+  // IPv6 loopback, unspecified, link-local, unique-local, multicast
   if (
     host === "::1" ||
     host === "::" ||
+    host === "0:0:0:0:0:0:0:1" ||
+    host === "0:0:0:0:0:0:0:0" ||
     host.startsWith("fe80:") ||
     host.startsWith("fc") ||
     host.startsWith("fd") ||
-    host.startsWith("[::1]") ||
-    host.startsWith("[fe80:")
+    host.startsWith("ff")
   ) {
     return true;
   }
 
-  // IPv4 dotted-decimal
-  const ipv4Regex = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
-  const match = host.match(ipv4Regex);
-  if (match) {
-    const octets = match.slice(1, 5).map(Number);
-    if (octets.length !== 4 || octets.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
-    const o1 = octets[0]!;
-    const o2 = octets[1]!;
-    if (o1 === 0) return true; // 0.0.0.0/8
-    if (o1 === 10) return true; // 10.0.0.0/8
-    if (o1 === 127) return true; // 127.0.0.0/8
-    if (o1 === 169 && o2 === 254) return true; // 169.254.0.0/16
-    if (o1 === 172 && o2 >= 16 && o2 <= 31) return true; // 172.16.0.0/12
-    if (o1 === 192 && o2 === 168) return true; // 192.168.0.0/16
-    if (o1 >= 224) return true; // 224.0.0.0/4 multicast & reserved
+  // IPv4-mapped IPv6 (both dotted ::ffff:127.0.0.1 and hex ::ffff:7f00:1)
+  if (host.startsWith("::ffff:")) {
+    const mapped = host.slice("::ffff:".length);
+    if (isPrivateIpv4(mapped)) return true;
+    const hexParts = mapped.split(":");
+    if (hexParts.length === 2) {
+      const hi = parseInt(hexParts[0]!, 16);
+      const lo = parseInt(hexParts[1]!, 16);
+      if (Number.isFinite(hi) && Number.isFinite(lo)) {
+        const ipv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+        if (isPrivateIpv4(ipv4)) return true;
+      }
+    }
+    return false;
   }
 
-  return false;
+  return isPrivateIpv4(host);
 }
 
 export function validateWebhookUrl(urlStr: string): { valid: boolean; host: string; error?: string } {
