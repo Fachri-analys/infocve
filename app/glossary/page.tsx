@@ -7,7 +7,7 @@ import { buildPageMetadata } from "@/utils/metadata";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Glosarium Keamanan Siber",
-  description: "Penjelasan sederhana untuk 20 istilah keamanan siber yang paling sering ditemui, dalam Bahasa Indonesia.",
+  description: `Penjelasan sederhana untuk ${glossaryTerms.length} istilah keamanan siber yang paling sering ditemui, dalam Bahasa Indonesia.`,
   path: "/glossary",
 });
 

@@ -131,4 +131,101 @@ export const glossaryTerms: GlossaryTerm[] = [
     definitionId:
       'Penyerang memanipulasi alamat/path berkas — sering memakai pola "../" — untuk mengakses berkas di luar folder yang seharusnya diizinkan oleh aplikasi.',
   },
+  {
+    slug: "cisa-kev",
+    term: "CISA KEV",
+    abbreviation: "Known Exploited Vulnerabilities",
+    definitionId:
+      "Katalog resmi dari badan keamanan siber AS (CISA) yang berisi daftar CVE yang sudah terbukti sedang dieksploitasi secara aktif di dunia nyata. Jika sebuah CVE masuk daftar ini, penanganannya biasanya jauh lebih mendesak.",
+  },
+  {
+    slug: "epss",
+    term: "EPSS",
+    abbreviation: "Exploit Prediction Scoring System",
+    definitionId:
+      "Skor probabilitas (0%–100%) yang memperkirakan seberapa besar kemungkinan sebuah CVE akan dieksploitasi dalam 30 hari ke depan. Berbeda dengan CVSS yang mengukur tingkat keparahan teknis, EPSS membantu memperkirakan peluang serangan nyata.",
+  },
+  {
+    slug: "poc",
+    term: "PoC",
+    abbreviation: "Proof of Concept",
+    definitionId:
+      "Kode contoh atau langkah teknis yang membuktikan bahwa suatu kerentanan benar-benar bisa dimanfaatkan. Keberadaan PoC publik biasanya mempercepat munculnya serangan otomatis di internet.",
+  },
+  {
+    slug: "zero-day",
+    term: "Zero-Day",
+    definitionId:
+      "Kerentanan yang baru ditemukan atau sudah dimanfaatkan penyerang sebelum vendor sempat merilis pembaruan perbaikan resmi. Disebut zero-day karena pengembang punya waktu nol hari untuk menambalnya sebelum celah diketahui.",
+  },
+  {
+    slug: "supply-chain-attack",
+    term: "Supply Chain Attack",
+    definitionId:
+      "Serangan yang menargetkan pihak ketiga atau komponen pendukung (seperti pustaka open-source, build pipeline, atau vendor software) untuk menyusup ke aplikasi utama yang memakai komponen tersebut.",
+  },
+  {
+    slug: "transitive-dependency",
+    term: "Transitive Dependency",
+    definitionId:
+      "Paket atau pustaka yang tidak dipasang langsung oleh developer di proyek, tetapi ikut terpasang karena dibutuhkan oleh paket lain. Celah di paket transitif tetap dapat memengaruhi aplikasi utama.",
+  },
+  {
+    slug: "sbom",
+    term: "SBOM",
+    abbreviation: "Software Bill of Materials",
+    definitionId:
+      "Daftar lengkap seluruh komponen, pustaka, dan versi perangkat lunak yang menyusun sebuah aplikasi — mirip daftar komposisi bahan pada kemasan makanan, berguna untuk melacak dampak CVE dengan cepat.",
+  },
+  {
+    slug: "privilege-escalation",
+    term: "Privilege Escalation",
+    definitionId:
+      "Kondisi ketika penyerang atau pengguna dengan hak akses terbatas berhasil meningkatkan izinnya menjadi lebih tinggi, misalnya dari akun pengguna biasa menjadi administrator atau root.",
+  },
+  {
+    slug: "dos",
+    term: "DoS / DDoS",
+    abbreviation: "Denial of Service",
+    definitionId:
+      "Serangan atau celah yang membuat sistem, layanan, atau jaringan menjadi sangat lambat atau lumpuh sehingga tidak bisa diakses pengguna yang sah — baik lewat satu pemicu bug (DoS) maupun membanjiri trafik dari banyak sumber (DDoS).",
+  },
+  {
+    slug: "buffer-overflow",
+    term: "Buffer Overflow",
+    definitionId:
+      "Kesalahan pengelolaan memori ketika program menulis data melebihi kapasitas ruang penyimpanan (buffer) yang disediakan, sehingga data di sebelahnya tertimpa dan bisa memicu crash atau eksekusi kode berbahaya.",
+  },
+  {
+    slug: "insecure-deserialization",
+    term: "Insecure Deserialization",
+    definitionId:
+      "Celah yang terjadi saat aplikasi menerima data terstruktur dari luar lalu mengubahnya kembali menjadi objek program tanpa pemeriksaan ketat, sehingga penyerang bisa menyisipkan objek berbahaya untuk menjalankan perintah di server.",
+  },
+  {
+    slug: "xxe",
+    term: "XXE",
+    abbreviation: "XML External Entity",
+    definitionId:
+      "Kerentanan pada pemrosesan dokumen XML yang membiarkan penyerang menyisipkan referensi eksternal untuk membaca berkas internal server atau memicu permintaan jaringan keluar (SSRF).",
+  },
+  {
+    slug: "ssti",
+    term: "SSTI",
+    abbreviation: "Server-Side Template Injection",
+    definitionId:
+      "Celah ketika input pengguna langsung digabungkan ke dalam template mesin render di server tanpa sanitasi, memungkinkan penyerang menyisipkan ekspresi template hingga mengeksekusi kode di server.",
+  },
+  {
+    slug: "prototype-pollution",
+    term: "Prototype Pollution",
+    definitionId:
+      "Kerentanan khas JavaScript/Node.js ketika penyerang dapat memodifikasi properti bawaan objek dasar (Object.prototype), yang dapat mengubah perilaku aplikasi, melewati validasi, atau memicu eksekusi kode.",
+  },
+  {
+    slug: "patch-and-mitigation",
+    term: "Patch & Mitigasi",
+    definitionId:
+      "Patch adalah pembaruan resmi dari vendor untuk memperbaiki akar celah keamanan, sedangkan mitigasi adalah langkah sementara (seperti mematikan fitur tertentu atau membatasi akses jaringan) untuk menekan risiko sebelum patch terpasang.",
+  },
 ];
